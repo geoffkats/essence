@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Maximize2, Minimize2, RotateCcw } from 'lucide-react';
 import { ModuleId } from '@/src/data/curriculum';
 import { OverviewModule } from '@/src/modules/OverviewModule';
 import { UnitCircleModule } from '@/src/modules/UnitCircleModule';
@@ -35,6 +35,8 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [syncedWave1, setSyncedWave1] = useState<Partial<WaveParameters> | undefined>(undefined);
   const [syncedAngleDeg, setSyncedAngleDeg] = useState<number | undefined>(undefined);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [isExpandedFullscreen, setIsExpandedFullscreen] = useState(false);
   const [progress, setProgress] = useState<ProgressState>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -54,6 +56,62 @@ export default function App() {
       // ignore storage errors
     }
   }, [progress]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      const fsActive = Boolean(document.fullscreenElement);
+      setIsNativeFullscreen(fsActive);
+      if (fsActive) {
+        setIsExpandedFullscreen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isExpandedFullscreen) {
+        setIsExpandedFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isExpandedFullscreen]);
+
+  const isFullscreen = isNativeFullscreen || isExpandedFullscreen;
+
+  const toggleFullscreen = useCallback(async () => {
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        setIsNativeFullscreen(false);
+      }
+      return;
+    }
+
+    if (isExpandedFullscreen) {
+      setIsExpandedFullscreen(false);
+      return;
+    }
+
+    const rootEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+
+    try {
+      if (rootEl.requestFullscreen) {
+        await rootEl.requestFullscreen();
+      } else if (rootEl.webkitRequestFullscreen) {
+        await rootEl.webkitRequestFullscreen();
+      } else {
+        setIsExpandedFullscreen(true);
+      }
+    } catch {
+      // Fallback for restricted iframe environments
+      setIsExpandedFullscreen(true);
+    }
+  }, [isExpandedFullscreen]);
 
   const handleMarkActivity = (activityId: string) => {
     setProgress((prev) => ({
@@ -84,10 +142,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0D11] text-slate-100 flex flex-col">
+    <div
+      className={`min-h-screen bg-[#0B0D11] text-slate-100 flex flex-col ${
+        isFullscreen ? 'app-fullscreen' : ''
+      } ${isExpandedFullscreen ? 'fixed inset-0 z-50 overflow-y-auto' : ''}`}
+    >
       {/* Studio Top Bar: Single Row, Three Clean Zones */}
       <header className="sticky top-0 z-30 bg-[#0B0D11] border-b border-white/[0.08]">
-        <div className="max-w-[1600px] mx-auto px-5 sm:px-8 h-12 flex items-center justify-between gap-8">
+        <div className="max-w-[1600px] mx-auto px-5 sm:px-8 h-12 flex items-center justify-between gap-6">
           <button
             type="button"
             onClick={() => setActiveModule('overview')}
@@ -120,7 +182,25 @@ export default function App() {
             })}
           </nav>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-sky-400 transition-colors whitespace-nowrap shrink-0"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              </span>
+            </button>
+
+            <span className="h-3.5 w-px bg-white/10 hidden sm:inline-block" aria-hidden="true" />
+
             <button
               type="button"
               onClick={() => setResetSignal((s) => s + 1)}
