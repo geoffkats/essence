@@ -1,0 +1,6 @@
+{
+  "name": "TrigLab — Interactive Trigonometry Laboratory",
+  "description": "Precision scientific laboratory for exploring the unit circle, trigonometric ratios, waveforms, tangent asymptotes, identities, and 3D harmonic projections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
